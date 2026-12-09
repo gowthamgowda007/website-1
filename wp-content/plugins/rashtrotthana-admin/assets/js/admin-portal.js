@@ -4340,13 +4340,16 @@
     window.radmFormatTime12h = function ( raw ) {
         var s = String( raw || '' ).trim();
         if ( ! s ) return '';
-        var m = s.match( /^(\d{1,2})[:\.](\d{2})(?::\d{2})?\s*(AM|PM)?$/i );
+        var m = s.match( /^(\d{1,2})[:\.](\d{2})(?::\d{2})?\s*(AM|PM|NOON)?$/i );
         if ( ! m ) return '';
         var h = parseInt( m[1], 10 );
         var min = parseInt( m[2], 10 );
         if ( isNaN( h ) || isNaN( min ) || min < 0 || min > 59 ) return '';
         var minStr = ( min < 10 ? '0' : '' ) + min;
         var ampm = m[3] ? m[3].toUpperCase() : '';
+        if ( ampm === 'NOON' ) {
+            return ( h === 12 && min === 0 ) ? '12:00 PM' : '';
+        }
         if ( ampm ) {
             if ( h < 1 || h > 12 ) return '';
             return h + ':' + minStr + ' ' + ampm;
@@ -4379,7 +4382,16 @@
         var mEl = wrap.querySelector( '.radm-time12-min' );
         var aEl = wrap.querySelector( '.radm-time12-ampm' );
         var hid = wrap.querySelector( '.radm-time12-hidden' );
-        var val = ( hEl ? hEl.value : '6' ) + ':' + ( mEl ? mEl.value : '00' ) + ' ' + ( aEl ? aEl.value : 'AM' );
+        if ( aEl && aEl.value === 'NOON' ) {
+            if ( el === aEl ) {
+                if ( hEl ) hEl.value = '12';
+                if ( mEl ) mEl.value = '00';
+            } else if ( ( hEl && hEl.value !== '12' ) || ( mEl && mEl.value !== '00' ) ) {
+                aEl.value = 'PM';
+            }
+        }
+        var period = aEl && aEl.value === 'NOON' ? 'PM' : ( aEl ? aEl.value : 'AM' );
+        var val = ( hEl ? hEl.value : '6' ) + ':' + ( mEl ? mEl.value : '00' ) + ' ' + period;
         if ( hid ) hid.value = val;
         return val;
     };
@@ -4407,7 +4419,7 @@
             }
             mEl.value = m[2];
         }
-        if ( aEl ) aEl.value = m[3];
+        if ( aEl ) aEl.value = ( m[1] === '12' && m[2] === '00' && m[3] === 'PM' ) ? 'NOON' : m[3];
     };
 
     window.radmBuildTimePicker12hHtml = function ( roleClass, value, ariaPrefix ) {
@@ -4416,6 +4428,7 @@
         var defH = m ? parseInt( m[1], 10 ) : 6;
         var defMin = m ? m[2] : '00';
         var defAmpm = m ? m[3] : 'AM';
+        if ( defH === 12 && defMin === '00' && defAmpm === 'PM' ) defAmpm = 'NOON';
         var hOpts = '';
         for ( var h = 1; h <= 12; h++ ) {
             hOpts += '<option value="' + h + '"' + ( h === defH ? ' selected' : '' ) + '>' + h + '</option>';
@@ -4438,8 +4451,9 @@
             + '<select class="radm-select radm-time12-hour" aria-label="' + pfx + ' Hour" onchange="radmSyncTimePicker12h(this)">' + hOpts + '</select>'
             + '<span class="radm-time12-sep" aria-hidden="true">:</span>'
             + '<select class="radm-select radm-time12-min" aria-label="' + pfx + ' Minute" onchange="radmSyncTimePicker12h(this)">' + mOpts + '</select>'
-            + '<select class="radm-select radm-time12-ampm" aria-label="' + pfx + ' AM/PM" onchange="radmSyncTimePicker12h(this)">'
+            + '<select class="radm-select radm-time12-ampm" aria-label="' + pfx + ' AM, Noon, or PM" onchange="radmSyncTimePicker12h(this)">'
             + '<option value="AM"' + ( defAmpm === 'AM' ? ' selected' : '' ) + '>AM</option>'
+            + '<option value="NOON"' + ( defAmpm === 'NOON' ? ' selected' : '' ) + '>Noon</option>'
             + '<option value="PM"' + ( defAmpm === 'PM' ? ' selected' : '' ) + '>PM</option>'
             + '</select>'
             + '</div>';

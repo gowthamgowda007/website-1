@@ -199,11 +199,28 @@ function rs_get_centers( $zone_slug = '' ) {
                         $bd = trim((string)($yb['days_label'] ?? ''));
                         $bn = trim((string)($yb['batch_name'] ?? ''));
                         if ( $bn && $bd && $bs && $be ) {
+                            $time_label = $bs . ' – ' . $be;
+                            if ( ! empty( $yb['day_timings'] ) && is_array( $yb['day_timings'] ) ) {
+                                $day_time_labels = array();
+                                foreach ( $yb['day_timings'] as $day_timing ) {
+                                    if ( ! is_array( $day_timing ) ) continue;
+                                    $day = trim((string)($day_timing['day'] ?? ''));
+                                    $day_start = rs_format_time_12h($day_timing['start_time'] ?? '');
+                                    $day_end = rs_format_time_12h($day_timing['end_time'] ?? '');
+                                    if ( $day && $day_start && $day_end ) {
+                                        $day_time_labels[] = $day . ': ' . $day_start . ' – ' . $day_end;
+                                    }
+                                }
+                                if ( ! empty( $day_time_labels ) ) {
+                                    $time_label = implode( '; ', $day_time_labels );
+                                }
+                            }
                             $yp_batches[] = array(
                                 'batch_name' => $bn,
                                 'days_label' => $bd,
                                 'start_time' => $bs,
                                 'end_time'   => $be,
+                                'time_label' => $time_label,
                             );
                         }
                     }
@@ -556,6 +573,10 @@ function rs_get_activity_categories() {
             $duration    = get_field( 'duration_text', $act->ID ) ?: ( get_post_meta( $act->ID, 'duration_text', true ) ?: ( get_field( 'duration', $act->ID ) ?: ( get_post_meta( $act->ID, 'duration', true ) ?: '60 Mins / Class' ) ) );
             $frequency   = get_field( 'frequency_text', $act->ID ) ?: ( get_post_meta( $act->ID, 'frequency_text', true ) ?: ( get_field( 'frequency', $act->ID ) ?: ( get_post_meta( $act->ID, 'frequency', true ) ?: 'Regular Weekly Schedule' ) ) );
             $eligibility = get_field( 'eligibility_text', $act->ID ) ?: ( get_post_meta( $act->ID, 'eligibility_text', true ) ?: ( get_field( 'eligibility', $act->ID ) ?: ( get_post_meta( $act->ID, 'eligibility', true ) ?: 'All Age Groups' ) ) );
+            $age_group = trim( (string) get_post_meta( $act->ID, 'age_group', true ) );
+            if ( $age_group && stripos( $eligibility, $age_group ) === false ) {
+                $eligibility = $age_group . ( $eligibility ? ' — ' . $eligibility : '' );
+            }
 
             $reg_open_val = get_post_meta( $act->ID, '_ry_registration_open', true );
             $is_reg_open  = ( $reg_open_val === '' || $reg_open_val === false || $reg_open_val === '1' || $reg_open_val === 1 );

@@ -2399,7 +2399,11 @@ function radm_ajax_save_content_center(): void {
             $time_arr = [];
             foreach ( $batches as $b ) {
                 $days_arr[] = $b['batch_name'] . ' (' . $b['days_label'] . ')';
-                $time_arr[] = $b['batch_name'] . ': ' . $b['start_time'] . ' – ' . $b['end_time'];
+                $batch_times = [];
+                foreach ( $b['day_timings'] ?? [] as $day_timing ) {
+                    $batch_times[] = $day_timing['day'] . ': ' . $day_timing['start_time'] . ' – ' . $day_timing['end_time'];
+                }
+                $time_arr[] = $b['batch_name'] . ': ' . ( $batch_times ? implode( '; ', $batch_times ) : $b['start_time'] . ' – ' . $b['end_time'] );
             }
             $prog_repeater[] = [
                 'program_name' => $pname,
@@ -2507,6 +2511,7 @@ function radm_ajax_save_activity(): void {
     $duration_text    = sanitize_text_field( $_POST['duration_text'] ?? '' );
     $frequency_text   = sanitize_text_field( $_POST['frequency_text'] ?? '' );
     $eligibility_text = sanitize_text_field( $_POST['eligibility_text'] ?? '' );
+    $age_group        = sanitize_text_field( $_POST['age_group'] ?? '' );
     $centers_text     = sanitize_text_field( $_POST['centers_text'] ?? '' );
     $image_url        = esc_url_raw( $_POST['image_url'] ?? '' );
     $attachment_id    = absint( $_POST['attachment_id'] ?? 0 );
@@ -2546,6 +2551,7 @@ function radm_ajax_save_activity(): void {
     update_post_meta( $saved_id, 'frequency', $frequency_text );
     update_post_meta( $saved_id, 'eligibility_text', $eligibility_text );
     update_post_meta( $saved_id, 'eligibility', $eligibility_text );
+    update_post_meta( $saved_id, 'age_group', $age_group );
     update_post_meta( $saved_id, 'centers_text', $centers_text );
     update_post_meta( $saved_id, 'centers', $centers_text );
     update_post_meta( $saved_id, '_ry_registration_open', $registration_open );

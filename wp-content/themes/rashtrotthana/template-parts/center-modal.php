@@ -160,7 +160,7 @@ $center_id            = ! empty( $center['id'] ) ? $center['id'] : sanitize_titl
                                         <div class="rs-yoga-batch-row">
                                             <span class="rs-yoga-batch-name"><?php echo esc_html( $yb['batch_name'] ); ?></span>
                                             <span class="rs-yoga-batch-days"><?php echo esc_html( $yb['days_label'] ); ?></span>
-                                            <span class="rs-yoga-batch-time"><?php echo esc_html( $yb['start_time'] . ' – ' . $yb['end_time'] ); ?></span>
+                                            <span class="rs-yoga-batch-time"><?php echo esc_html( $yb['time_label'] ?? ( $yb['start_time'] . ' – ' . $yb['end_time'] ) ); ?></span>
                                         </div>
                                     <?php endforeach; ?>
                                 </div>

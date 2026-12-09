@@ -149,7 +149,7 @@ $centers_query = new WP_Query( [
         </div>
     </div>
 
-    <div class="radm-table-wrap">
+    <div class="radm-table-wrap radm-center-table-wrap">
         <table class="radm-table" id="radm-centers-table">
             <thead>
                 <tr>
@@ -448,6 +448,7 @@ $categories = get_terms( [
                         $dur     = get_post_meta( $aid, 'duration_text', true ) ?: ( get_post_meta( $aid, 'duration', true ) ?: '60 Mins' );
                         $freq    = get_post_meta( $aid, 'frequency_text', true ) ?: ( get_post_meta( $aid, 'frequency', true ) ?: 'Weekly Schedule' );
                         $elig    = get_post_meta( $aid, 'eligibility_text', true ) ?: ( get_post_meta( $aid, 'eligibility', true ) ?: 'All Age Groups' );
+                        $age_group = get_post_meta( $aid, 'age_group', true ) ?: '';
                         $centers = get_post_meta( $aid, 'centers_text', true ) ?: ( get_post_meta( $aid, 'centers', true ) ?: '' );
                         $reg_open_meta = get_post_meta( $aid, '_ry_registration_open', true );
                         $is_reg_open   = ( $reg_open_meta === '' || $reg_open_meta === false || $reg_open_meta === '1' || $reg_open_meta === 1 );
@@ -552,6 +553,7 @@ $categories = get_terms( [
                                         'duration_text'     => $dur,
                                         'frequency_text'    => $freq,
                                         'eligibility_text'  => $elig,
+                                        'age_group'         => $age_group,
                                         'centers_text'      => $centers,
                                         'registration_open' => $is_reg_open ? 1 : 0,
                                         'image_url'         => $img,
@@ -1448,7 +1450,7 @@ $act_inq_posts = array_values( array_filter( $act_inq_query->posts, function ( $
                     <div class="radm-schedule-section-head">
                         <div>
                             <label class="radm-label" style="margin-bottom:2px;">1. Center Operating Hours</label>
-                            <p class="radm-schedule-sub">Configure daily opening and closing hours in 12-hour AM/PM format (Weekdays, Weekends, or Custom Days).</p>
+                            <p class="radm-schedule-sub">Configure opening and closing hours by day. Use the arrow keys to move between custom days and Space or Enter to select.</p>
                         </div>
                         <button type="button" class="radm-btn radm-btn-outline radm-btn-sm" id="center-add-op-hour-btn" onclick="radmAddOpHourRow()">
                             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" width="14" height="14">
@@ -1465,14 +1467,14 @@ $act_inq_posts = array_values( array_filter( $act_inq_query->posts, function ( $
                 <div class="radm-form-group radm-schedule-section" id="center-yoga-programs-section">
                     <div class="radm-schedule-section-head">
                         <div>
-                            <label class="radm-label" style="margin-bottom:2px;">2. Yoga Programs &amp; Batch Timings</label>
-                            <p class="radm-schedule-sub">Add yoga programs and configure one or more batches with days and AM/PM timings.</p>
+                            <label class="radm-label" style="margin-bottom:2px;">2. Program Titles &amp; Batch Timings</label>
+                            <p class="radm-schedule-sub">Add program titles, then configure batches and timings. Set different times for each selected day; custom days support arrow-key navigation.</p>
                         </div>
                         <button type="button" class="radm-btn radm-btn-primary radm-btn-sm" id="center-add-program-btn" onclick="radmAddYogaProgram()">
                             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" width="14" height="14">
                                 <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
                             </svg>
-                            Add Yoga Program
+                            Add Program Title
                         </button>
                     </div>
                     <input type="hidden" id="center-yoga-programs-json" name="yoga_programs_json" value="[]" />
@@ -1641,6 +1643,11 @@ $act_inq_posts = array_values( array_filter( $act_inq_query->posts, function ( $
                         <label class="radm-label" for="act-eligibility">Eligibility</label>
                         <input type="text" id="act-eligibility" name="eligibility_text" class="radm-input" placeholder="e.g. 14+ Years / All Age Groups" />
                     </div>
+                </div>
+
+                <div class="radm-form-group">
+                    <label class="radm-label" for="act-age-group">Age Group</label>
+                    <input type="text" id="act-age-group" name="age_group" class="radm-input" placeholder="e.g. Children (6–14), Adults, Seniors" />
                 </div>
 
                 <div class="radm-form-group">
@@ -2295,7 +2302,7 @@ $act_inq_posts = array_values( array_filter( $act_inq_query->posts, function ( $
         RADM_DAY_CODES.forEach(function(code) {
             var checked = daysArr.indexOf(code) !== -1 ? ' checked' : '';
             cbHtml += '<label class="radm-day-pill-cb">'
-                + '<input type="checkbox" class="radm-day-cb" value="' + code + '"' + checked + ' onchange="' + onChangeFn + '(this)" />'
+                + '<input type="checkbox" class="radm-day-cb" value="' + code + '" aria-label="' + code + '"' + checked + ' onkeydown="radmOnDayCheckboxKeydown(event, this)" onchange="' + onChangeFn + '(this)" />'
                 + '<span>' + code + '</span>'
                 + '</label>';
         });
@@ -2307,10 +2314,43 @@ $act_inq_posts = array_values( array_filter( $act_inq_query->posts, function ( $
             + '<option value="custom"' + (mode === 'custom' ? ' selected' : '') + '>Custom Days (Mon–Sun)</option>'
             + '</select>'
             + '<div class="radm-custom-days-pills" style="display:' + (mode === 'custom' ? 'flex' : 'none') + ';">' + cbHtml + '</div>'
+            + '<span class="radm-days-summary" aria-live="polite"></span>'
             + '</div>';
     }
 
-    window.radmOnDayModeChange = function(sel) {
+    window.radmUpdateDaySelectorSummary = function(container) {
+        var wrap = container && container.closest ? (container.closest('.radm-days-selector') || container) : container;
+        if (!wrap) return;
+        var summary = wrap.querySelector('.radm-days-summary');
+        if (!summary) return;
+        var selection = radmReadDaysFromRow(wrap);
+        if (selection.day_mode === 'weekdays') {
+            summary.textContent = 'Mon–Fri';
+        } else if (selection.day_mode === 'weekends') {
+            summary.textContent = 'Sat AND Sun';
+        } else {
+            summary.textContent = selection.days.length ? selection.days.join(' AND ') : 'Select at least one day';
+        }
+    };
+
+    window.radmOnDayCheckboxKeydown = function(e, checkbox) {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            checkbox.checked = !checkbox.checked;
+            checkbox.dispatchEvent(new Event('change', { bubbles: true }));
+            return;
+        }
+        if (['ArrowLeft', 'ArrowUp', 'ArrowRight', 'ArrowDown'].indexOf(e.key) === -1) return;
+        var wrap = checkbox.closest('.radm-custom-days-pills');
+        var checks = wrap ? Array.prototype.slice.call(wrap.querySelectorAll('.radm-day-cb')) : [];
+        var index = checks.indexOf(checkbox);
+        if (index < 0 || !checks.length) return;
+        e.preventDefault();
+        var delta = (e.key === 'ArrowRight' || e.key === 'ArrowDown') ? 1 : -1;
+        checks[(index + delta + checks.length) % checks.length].focus();
+    };
+
+    window.radmOnDayModeChange = function(sel, onChangeFn) {
         var wrap = sel.closest('.radm-days-selector');
         if (!wrap) return;
         var pills = wrap.querySelector('.radm-custom-days-pills');
@@ -2325,9 +2365,21 @@ $act_inq_posts = array_values( array_filter( $act_inq_query->posts, function ( $
         } else {
             if (pills) pills.style.display = 'flex';
         }
+        window.radmUpdateDaySelectorSummary(wrap);
+        if (onChangeFn && typeof window[onChangeFn] === 'function') {
+            window[onChangeFn](sel);
+        }
     };
 
-    window.radmOnScheduleDayCbChange = function() {};
+    window.radmOnScheduleDayCbChange = function(input) {
+        var selector = input && input.closest ? input.closest('.radm-days-selector') : input;
+        window.radmUpdateDaySelectorSummary(selector);
+        var batchRow = selector && selector.closest ? selector.closest('.radm-batch-row') : null;
+        var dayToggle = batchRow ? batchRow.querySelector('.radm-batch-separate-day-times') : null;
+        if (dayToggle && dayToggle.checked) {
+            radmSyncBatchDayTimingRows(batchRow);
+        }
+    };
 
     function radmReadDaysFromRow(containerEl) {
         var modeSel = containerEl.querySelector('.radm-day-mode-select');
@@ -2379,6 +2431,7 @@ $act_inq_posts = array_values( array_filter( $act_inq_query->posts, function ( $
             + '</button>'
             + '</div>';
         list.appendChild(row);
+        window.radmUpdateDaySelectorSummary(row);
     };
 
     window.radmRemoveOpHourRow = function(btn) {
@@ -2419,10 +2472,12 @@ $act_inq_posts = array_values( array_filter( $act_inq_query->posts, function ( $
         card.innerHTML = ''
             + '<div class="radm-program-card-head">'
             + '<div class="radm-program-name-wrap">'
-            + '<span class="radm-mini-label">Yoga Type / Program Name <span class="req">*</span></span>'
+            + '<span class="radm-mini-label">Program Title Name <span class="req">*</span></span>'
             + '<input type="text" class="radm-input radm-prog-name-input" value="' + radmEscAttr(progName) + '" placeholder="e.g. Senior Yoga, Junior Yoga, General Yoga" />'
             + '</div>'
             + '<div class="radm-program-head-actions">'
+            + '<button type="button" class="radm-btn radm-btn-outline radm-btn-sm radm-program-move-up" onclick="radmMoveYogaProgram(this, -1)" aria-label="Move program title up">Move Up</button>'
+            + '<button type="button" class="radm-btn radm-btn-outline radm-btn-sm radm-program-move-down" onclick="radmMoveYogaProgram(this, 1)" aria-label="Move program title down">Move Down</button>'
             + '<button type="button" class="radm-btn radm-btn-outline radm-btn-sm" onclick="radmAddBatchRow(this)">+ Add Batch</button>'
             + '<button type="button" class="radm-icon-btn radm-icon-btn--delete" title="Delete Yoga Program" onclick="radmRemoveYogaProgram(this)">'
             + '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>'
@@ -2436,6 +2491,30 @@ $act_inq_posts = array_values( array_filter( $act_inq_query->posts, function ( $
         batches.forEach(function(b) {
             radmAppendBatchRowToContainer(batchesWrap, b);
         });
+        radmUpdateProgramOrderButtons(list);
+    };
+
+    function radmUpdateProgramOrderButtons(list) {
+        if (!list) return;
+        var cards = list.querySelectorAll('.radm-program-card');
+        cards.forEach(function(card, index) {
+            var up = card.querySelector('.radm-program-move-up');
+            var down = card.querySelector('.radm-program-move-down');
+            if (up) up.disabled = index === 0;
+            if (down) down.disabled = index === cards.length - 1;
+        });
+    }
+
+    window.radmMoveYogaProgram = function(btn, direction) {
+        var card = btn.closest('.radm-program-card');
+        var list = document.getElementById('center-yoga-programs-list');
+        if (!card || !list) return;
+        if (direction < 0 && card.previousElementSibling) {
+            list.insertBefore(card, card.previousElementSibling);
+        } else if (direction > 0 && card.nextElementSibling) {
+            list.insertBefore(card.nextElementSibling, card);
+        }
+        radmUpdateProgramOrderButtons(list);
     };
 
     function radmAppendBatchRowToContainer(container, batchData) {
@@ -2447,6 +2526,8 @@ $act_inq_posts = array_values( array_filter( $act_inq_query->posts, function ( $
         var days = Array.isArray(b.days) ? b.days : (mode === 'weekends' ? ['Sat', 'Sun'] : ['Mon', 'Tue', 'Wed', 'Thu', 'Fri']);
         var startTime = b.start_time || '6:00 AM';
         var endTime = b.end_time || '7:00 AM';
+        var dayTimings = Array.isArray(b.day_timings) ? b.day_timings : [];
+        var separateDayTimes = b.day_timings_enabled === true || dayTimings.length > 0;
 
         var row = document.createElement('div');
         row.className = 'radm-batch-row';
@@ -2459,13 +2540,15 @@ $act_inq_posts = array_values( array_filter( $act_inq_query->posts, function ( $
             + '<span class="radm-mini-label">Days</span>'
             + radmBuildDaysSelectorHtml(mode, days, 'radmOnScheduleDayCbChange')
             + '</div>'
-            + '<div class="radm-batch-col radm-batch-col--time">'
-            + '<span class="radm-mini-label">Start Time</span>'
-            + window.radmBuildTimePicker12hHtml('radm-batch-start-time', startTime, 'Batch Start Time')
+            + '<div class="radm-batch-col radm-batch-col--time-settings">'
+            + '<label class="radm-batch-time-mode"><input type="checkbox" class="radm-batch-separate-day-times"' + (separateDayTimes ? ' checked' : '') + ' onchange="radmToggleBatchDayTimings(this)" /> Different times for each day</label>'
+            + '<div class="radm-batch-common-times" style="display:' + (separateDayTimes ? 'none' : 'grid') + ';">'
+            + '<div><span class="radm-mini-label">Start Time</span>'
+            + window.radmBuildTimePicker12hHtml('radm-batch-start-time', startTime, 'Batch Start Time') + '</div>'
+            + '<div><span class="radm-mini-label">End Time</span>'
+            + window.radmBuildTimePicker12hHtml('radm-batch-end-time', endTime, 'Batch End Time') + '</div>'
             + '</div>'
-            + '<div class="radm-batch-col radm-batch-col--time">'
-            + '<span class="radm-mini-label">End Time</span>'
-            + window.radmBuildTimePicker12hHtml('radm-batch-end-time', endTime, 'Batch End Time')
+            + '<div class="radm-batch-day-times" style="display:' + (separateDayTimes ? 'grid' : 'none') + ';"></div>'
             + '</div>'
             + '<div class="radm-batch-col radm-batch-col--action">'
             + '<button type="button" class="radm-icon-btn radm-icon-btn--delete" title="Delete Batch" onclick="radmRemoveBatchRow(this)">'
@@ -2473,6 +2556,61 @@ $act_inq_posts = array_values( array_filter( $act_inq_query->posts, function ( $
             + '</button>'
             + '</div>';
         container.appendChild(row);
+        row._radmDayTimings = dayTimings;
+        window.radmUpdateDaySelectorSummary(row);
+        if (separateDayTimes) {
+            radmSyncBatchDayTimingRows(row);
+        }
+    }
+
+    window.radmToggleBatchDayTimings = function(checkbox) {
+        var row = checkbox.closest('.radm-batch-row');
+        if (!row) return;
+        var commonTimes = row.querySelector('.radm-batch-common-times');
+        var dayTimes = row.querySelector('.radm-batch-day-times');
+        if (commonTimes) commonTimes.style.display = checkbox.checked ? 'none' : 'grid';
+        if (dayTimes) dayTimes.style.display = checkbox.checked ? 'grid' : 'none';
+        if (checkbox.checked) radmSyncBatchDayTimingRows(row);
+    };
+
+    function radmSyncBatchDayTimingRows(row) {
+        var container = row ? row.querySelector('.radm-batch-day-times') : null;
+        if (!container) return;
+        var previous = {};
+        (Array.isArray(row._radmDayTimings) ? row._radmDayTimings : []).forEach(function(item) {
+            if (item && item.day) previous[item.day] = item;
+        });
+        container.querySelectorAll('.radm-batch-day-timing-row').forEach(function(item) {
+            var day = item.getAttribute('data-day');
+            var start = item.querySelector('.radm-batch-day-start-time .radm-time12-hidden');
+            var end = item.querySelector('.radm-batch-day-end-time .radm-time12-hidden');
+            if (day && start && end) {
+                previous[day] = { day: day, start_time: start.value, end_time: end.value };
+            }
+        });
+        var sharedStart = row.querySelector('.radm-batch-start-time .radm-time12-hidden');
+        var sharedEnd = row.querySelector('.radm-batch-end-time .radm-time12-hidden');
+        var defaultStart = sharedStart ? sharedStart.value : '6:00 AM';
+        var defaultEnd = sharedEnd ? sharedEnd.value : '7:00 AM';
+        var selectedDays = radmReadDaysFromRow(row).days;
+        container.innerHTML = '';
+        var nextDayTimings = [];
+        selectedDays.forEach(function(day) {
+            var saved = previous[day] || {};
+            var startTime = saved.start_time || defaultStart;
+            var endTime = saved.end_time || defaultEnd;
+            var item = document.createElement('div');
+            item.className = 'radm-batch-day-timing-row';
+            item.setAttribute('data-day', day);
+            item.innerHTML = '<strong class="radm-batch-day-name">' + day + '</strong>'
+                + '<div><span class="radm-mini-label">Start Time</span>'
+                + window.radmBuildTimePicker12hHtml('radm-batch-day-start-time', startTime, day + ' Start Time') + '</div>'
+                + '<div><span class="radm-mini-label">End Time</span>'
+                + window.radmBuildTimePicker12hHtml('radm-batch-day-end-time', endTime, day + ' End Time') + '</div>';
+            container.appendChild(item);
+            nextDayTimings.push({ day: day, start_time: startTime, end_time: endTime });
+        });
+        row._radmDayTimings = nextDayTimings;
     }
 
     window.radmAddBatchRow = function(btn) {
@@ -2496,8 +2634,9 @@ $act_inq_posts = array_values( array_filter( $act_inq_query->posts, function ( $
         var list = document.getElementById('center-yoga-programs-list');
         if (card) card.remove();
         if (list && !list.querySelector('.radm-program-card')) {
-            list.innerHTML = '<div class="radm-schedule-empty">No yoga programs configured yet. Click <strong>+ Add Yoga Program</strong> to add programs and batch timings.</div>';
+            list.innerHTML = '<div class="radm-schedule-empty">No program titles configured yet. Click <strong>+ Add Program Title</strong> to add one.</div>';
         }
+        radmUpdateProgramOrderButtons(list);
     };
 
     window.radmRenderYogaPrograms = function(programs) {
@@ -2506,8 +2645,9 @@ $act_inq_posts = array_values( array_filter( $act_inq_query->posts, function ( $
         list.innerHTML = '';
         if (Array.isArray(programs) && programs.length > 0) {
             programs.forEach(function(p) { radmAddYogaProgram(p); });
+            radmUpdateProgramOrderButtons(list);
         } else {
-            list.innerHTML = '<div class="radm-schedule-empty">No yoga programs configured yet. Click <strong>+ Add Yoga Program</strong> to add programs and batch timings.</div>';
+            list.innerHTML = '<div class="radm-schedule-empty">No program titles configured yet. Click <strong>+ Add Program Title</strong> to add one.</div>';
         }
     };
 
@@ -2571,18 +2711,51 @@ $act_inq_posts = array_values( array_filter( $act_inq_query->posts, function ( $
                     var eHidden = bEl.querySelector('.radm-batch-end-time .radm-time12-hidden');
                     var sTime = sHidden ? sHidden.value : '';
                     var eTime = eHidden ? eHidden.value : '';
-                    if (window.radmTime12hToMinutes(sTime) < 0 || window.radmTime12hToMinutes(eTime) < 0) {
-                        return { error: 'Please choose valid start and end times for "' + pName + ' — ' + bName + '".' };
-                    }
-                    if (window.radmTime12hToMinutes(sTime) >= window.radmTime12hToMinutes(eTime)) {
-                        return { error: 'End time must be later than start time for "' + pName + ' — ' + bName + '".' };
+                    var separateDayTimes = !!bEl.querySelector('.radm-batch-separate-day-times:checked');
+                    var dayTimings = [];
+                    if (separateDayTimes) {
+                        var dayRows = bEl.querySelectorAll('.radm-batch-day-timing-row');
+                        if (dayRows.length !== bdObj.days.length) {
+                            return { error: 'Please set a timing for every selected day in "' + pName + ' — ' + bName + '".' };
+                        }
+                        for (var di = 0; di < dayRows.length; di++) {
+                            var dayRow = dayRows[di];
+                            var dayStartEl = dayRow.querySelector('.radm-batch-day-start-time .radm-time12-hidden');
+                            var dayEndEl = dayRow.querySelector('.radm-batch-day-end-time .radm-time12-hidden');
+                            var dayStart = dayStartEl ? dayStartEl.value : '';
+                            var dayEnd = dayEndEl ? dayEndEl.value : '';
+                            if (window.radmTime12hToMinutes(dayStart) < 0 || window.radmTime12hToMinutes(dayEnd) < 0) {
+                                return { error: 'Please choose valid start and end times for ' + dayRow.getAttribute('data-day') + ' in "' + pName + ' — ' + bName + '".' };
+                            }
+                            if (window.radmTime12hToMinutes(dayStart) >= window.radmTime12hToMinutes(dayEnd)) {
+                                return { error: 'End time must be later than start time for ' + dayRow.getAttribute('data-day') + ' in "' + pName + ' — ' + bName + '".' };
+                            }
+                            dayTimings.push({
+                                day: dayRow.getAttribute('data-day'),
+                                start_time: dayStart,
+                                end_time: dayEnd
+                            });
+                        }
+                        if (dayTimings.length) {
+                            sTime = dayTimings[0].start_time;
+                            eTime = dayTimings[0].end_time;
+                        }
+                    } else {
+                        if (window.radmTime12hToMinutes(sTime) < 0 || window.radmTime12hToMinutes(eTime) < 0) {
+                            return { error: 'Please choose valid start and end times for "' + pName + ' — ' + bName + '".' };
+                        }
+                        if (window.radmTime12hToMinutes(sTime) >= window.radmTime12hToMinutes(eTime)) {
+                            return { error: 'End time must be later than start time for "' + pName + ' — ' + bName + '".' };
+                        }
                     }
                     batches.push({
                         batch_name: bName,
                         day_mode: bdObj.day_mode,
                         days: bdObj.days,
                         start_time: sTime,
-                        end_time: eTime
+                        end_time: eTime,
+                        day_timings_enabled: separateDayTimes,
+                        day_timings: dayTimings
                     });
                 }
                 if (!batches.length) {
@@ -2928,6 +3101,7 @@ $act_inq_posts = array_values( array_filter( $act_inq_query->posts, function ( $
         document.getElementById('act-duration').value = data.duration_text || '';
         document.getElementById('act-frequency').value = data.frequency_text || '';
         document.getElementById('act-eligibility').value = data.eligibility_text || '';
+        document.getElementById('act-age-group').value = data.age_group || '';
         
         // Multi-select centers sync
         var cVal = (data.centers_text || '').trim();

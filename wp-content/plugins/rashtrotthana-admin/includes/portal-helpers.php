@@ -644,13 +644,16 @@ function radm_format_time_12h( string $raw ): string {
     if ( $raw === '' ) {
         return '';
     }
-    if ( preg_match( '/^(\d{1,2})[:\.](\d{2})(?::\d{2})?\s*(AM|PM)?$/i', $raw, $m ) ) {
+    if ( preg_match( '/^(\d{1,2})[:\.](\d{2})(?::\d{2})?\s*(AM|PM|NOON)?$/i', $raw, $m ) ) {
         $hour = (int) $m[1];
         $min  = (int) $m[2];
         if ( $min < 0 || $min > 59 ) {
             return '';
         }
         $ampm = isset( $m[3] ) ? strtoupper( $m[3] ) : '';
+        if ( $ampm === 'NOON' ) {
+            return ( $hour === 12 && $min === 0 ) ? '12:00 PM' : '';
+        }
         if ( $ampm !== '' ) {
             if ( $hour < 1 || $hour > 12 ) {
                 return '';
@@ -727,26 +730,9 @@ function radm_format_days_label( string $day_mode, array $days, bool $compact = 
         return $compact ? $clean[0] : $day_map[ $clean[0] ];
     }
 
-    $indices = array_map( static function ( $d ) use ( $order ) {
-        return (int) array_search( $d, $order, true );
-    }, $clean );
-    $is_contiguous = true;
-    for ( $i = 1, $cnt = count( $indices ); $i < $cnt; $i++ ) {
-        if ( $indices[ $i ] !== $indices[ $i - 1 ] + 1 ) {
-            $is_contiguous = false;
-            break;
-        }
-    }
-
-    if ( $is_contiguous ) {
-        $first = $clean[0];
-        $last  = $clean[ count( $clean ) - 1 ];
-        return $compact
-            ? ( $first . '–' . $last )
-            : ( $day_map[ $first ] . '–' . $day_map[ $last ] );
-    }
-
-    return implode( ', ', $clean );
+    return implode( ' AND ', $compact ? $clean : array_map( static function ( $day ) use ( $day_map ) {
+        return $day_map[ $day ];
+    }, $clean ) );
 }
 
 /**
@@ -954,6 +940,10 @@ function radm_sanitize_yoga_programs( $raw_input ) {
             $days       = radm_normalize_days_array( $day_mode, $batch['days'] ?? [] );
             $start_time = radm_format_time_12h( (string) ( $batch['start_time'] ?? '' ) );
             $end_time   = radm_format_time_12h( (string) ( $batch['end_time'] ?? '' ) );
+            $raw_day_timings = isset( $batch['day_timings'] ) && is_array( $batch['day_timings'] )
+                ? $batch['day_timings']
+                : [];
+            $use_day_timings = ! empty( $batch['day_timings_enabled'] ) || ! empty( $raw_day_timings );
 
             if ( $batch_name === '' ) {
                 return new \WP_Error( 'invalid_batch_name', 'Please enter a Batch name under "' . $prog_name . '".' );
@@ -968,6 +958,37 @@ function radm_sanitize_yoga_programs( $raw_input ) {
                 return new \WP_Error( 'invalid_batch_range', 'End time must be later than start time for "' . $prog_name . ' — ' . $batch_name . '".' );
             }
 
+            $day_timings = [];
+            if ( $use_day_timings ) {
+                $timed_days = [];
+                foreach ( $raw_day_timings as $day_timing ) {
+                    if ( ! is_array( $day_timing ) ) {
+                        continue;
+                    }
+                    $day = sanitize_text_field( (string) ( $day_timing['day'] ?? '' ) );
+                    if ( ! in_array( $day, $days, true ) || isset( $timed_days[ $day ] ) ) {
+                        return new \WP_Error( 'invalid_day_timing', 'Each selected day must have exactly one timing for "' . $prog_name . ' — ' . $batch_name . '".' );
+                    }
+
+                    $day_start = radm_format_time_12h( (string) ( $day_timing['start_time'] ?? '' ) );
+                    $day_end   = radm_format_time_12h( (string) ( $day_timing['end_time'] ?? '' ) );
+                    if ( $day_start === '' || $day_end === '' || radm_time_to_minutes( $day_start ) >= radm_time_to_minutes( $day_end ) ) {
+                        return new \WP_Error( 'invalid_day_time_range', 'Please choose valid start and end times for ' . $day . ' in "' . $prog_name . ' — ' . $batch_name . '".' );
+                    }
+
+                    $timed_days[ $day ] = true;
+                    $day_timings[] = [
+                        'day'        => $day,
+                        'start_time' => $day_start,
+                        'end_time'   => $day_end,
+                    ];
+                }
+
+                if ( count( $timed_days ) !== count( $days ) ) {
+                    return new \WP_Error( 'missing_day_timing', 'Please set a timing for every selected day in "' . $prog_name . ' — ' . $batch_name . '".' );
+                }
+            }
+
             $clean_batches[] = [
                 'batch_name' => $batch_name,
                 'day_mode'   => $day_mode,
@@ -975,6 +996,8 @@ function radm_sanitize_yoga_programs( $raw_input ) {
                 'days_label' => radm_format_days_label( $day_mode, $days, true ),
                 'start_time' => $start_time,
                 'end_time'   => $end_time,
+                'day_timings_enabled' => $use_day_timings,
+                'day_timings' => $day_timings,
             ];
         }
 
@@ -1000,6 +1023,9 @@ function radm_render_time_picker_12h( string $id, string $name, string $default_
     $def_h    = isset( $m[1] ) ? (int) $m[1] : 6;
     $def_min  = isset( $m[2] ) ? $m[2] : '00';
     $def_ampm = isset( $m[3] ) ? $m[3] : 'AM';
+    if ( $def_h === 12 && $def_min === '00' && $def_ampm === 'PM' ) {
+        $def_ampm = 'NOON';
+    }
     ?>
     <div class="radm-time12-picker" data-time-target="<?php echo esc_attr( $id ); ?>">
         <input type="hidden"
@@ -1022,8 +1048,9 @@ function radm_render_time_picker_12h( string $id, string $name, string $default_
                 <option value="<?php echo esc_attr( $def_min ); ?>" selected><?php echo esc_html( $def_min ); ?></option>
             <?php endif; ?>
         </select>
-        <select class="radm-select radm-time12-ampm" aria-label="AM or PM" onchange="radmSyncTimePicker12h(this)">
+        <select class="radm-select radm-time12-ampm" aria-label="AM, Noon, or PM" onchange="radmSyncTimePicker12h(this)">
             <option value="AM" <?php selected( $def_ampm, 'AM' ); ?>>AM</option>
+            <option value="NOON" <?php selected( $def_ampm, 'NOON' ); ?>>Noon</option>
             <option value="PM" <?php selected( $def_ampm, 'PM' ); ?>>PM</option>
         </select>
     </div>

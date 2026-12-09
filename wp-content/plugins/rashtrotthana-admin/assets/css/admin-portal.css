@@ -1138,8 +1138,8 @@
     font-weight: 500;
     color: var(--radm-text-muted);
     text-decoration: none;
-    border-bottom: 2.5px solid transparent;
-    margin-bottom: -2px;
+    border-bottom: 3.5px solid transparent;
+    margin-bottom: -3px;
     transition: color .15s, border-color .15s;
 }
 
@@ -4469,7 +4469,7 @@
 }
 
 .radm-tabs::-webkit-scrollbar {
-    height: 5px;
+    height: 7px;
 }
 
 .radm-tabs::-webkit-scrollbar-track {
@@ -4492,6 +4492,24 @@
     overflow-x: auto !important;
     overflow-y: visible;
     -webkit-overflow-scrolling: touch;
+}
+
+.radm-center-table-wrap {
+    scrollbar-width: auto;
+    scrollbar-color: #94a3b8 #f1f5f9;
+}
+
+.radm-center-table-wrap::-webkit-scrollbar {
+    height: 8px;
+}
+
+.radm-center-table-wrap::-webkit-scrollbar-track {
+    background: #f1f5f9;
+}
+
+.radm-center-table-wrap::-webkit-scrollbar-thumb {
+    background: #94a3b8;
+    border-radius: 999px;
 }
 
 .radm-card--table {
@@ -4989,6 +5007,18 @@
     color: var(--radm-green-dark);
 }
 
+.radm-day-pill-cb input:focus-visible + span {
+    outline: 2px solid var(--radm-green);
+    outline-offset: 2px;
+}
+
+.radm-days-summary {
+    color: var(--radm-text-muted);
+    font-size: 11px;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+}
+
 .radm-program-card {
     background: #ffffff;
     border: 1.5px solid var(--radm-border);
@@ -5019,17 +5049,72 @@
     align-items: center;
     gap: 8px;
     flex-shrink: 0;
+    flex-wrap: wrap;
+}
+
+.radm-program-head-actions button:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
 }
 
 .radm-batch-row {
     display: grid;
-    grid-template-columns: minmax(105px, 0.75fr) minmax(150px, 1fr) minmax(195px, 1.1fr) minmax(195px, 1.1fr) 36px;
+    grid-template-columns: minmax(105px, 0.75fr) minmax(150px, 1fr) minmax(360px, 2fr) 36px;
     gap: 8px;
     align-items: start;
     background: #f8fafc;
     border: 1px solid #e2e8f0;
     border-radius: 9px;
     padding: 10px;
+}
+
+.radm-batch-col--time-settings {
+    min-width: 0;
+}
+
+.radm-batch-time-mode {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    margin-bottom: 8px;
+    color: var(--radm-text);
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.radm-batch-time-mode input {
+    accent-color: var(--radm-green);
+}
+
+.radm-batch-common-times {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.radm-batch-day-times {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+}
+
+.radm-batch-day-timing-row {
+    display: grid;
+    grid-template-columns: 42px minmax(0, 1fr) minmax(0, 1fr);
+    gap: 8px;
+    align-items: end;
+    padding: 8px;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    background: #fff;
+}
+
+.radm-batch-day-name {
+    align-self: center;
+    color: var(--radm-text);
+    font-size: 12px;
+}
+
+.radm-time12-ampm {
+    flex-basis: 72px;
 }
 
 @media (max-width: 960px) {
@@ -5051,6 +5136,10 @@
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
+    .radm-batch-col--time-settings {
+        grid-column: 1 / -1;
+    }
+
     .radm-batch-col--action {
         grid-column: 1 / -1;
         padding-top: 0;
@@ -5061,6 +5150,14 @@
 @media (max-width: 640px) {
     .radm-schedule-row,
     .radm-batch-row {
+        grid-template-columns: 1fr;
+    }
+
+    .radm-batch-common-times {
+        grid-template-columns: 1fr;
+    }
+
+    .radm-batch-day-timing-row {
         grid-template-columns: 1fr;
     }
 }
